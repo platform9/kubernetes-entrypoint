@@ -44,7 +44,6 @@
 - job:
     name: airship-kubernetes-entrypoint-docker-build-gate-ubuntu_noble
     timeout: 3600
-    voting: false
     parent: airship-docker-build-gate-base
     nodeset: airship-kubernetes-entrypoint-single-node-noble
     required-projects:
@@ -54,7 +53,9 @@
       publish: false
       distro: ubuntu_noble
       run_verbose_build: true
-      trivy_fail_on_vulns: true
+      # Report the vulnerabilities in the job output without failing the
+      # job, so that it votes on whether the image builds.
+      trivy_fail_on_vulns: false
       trivy_severity: CRITICAL,HIGH
       tags:
         dynamic:

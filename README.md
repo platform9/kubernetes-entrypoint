@@ -85,6 +85,22 @@ Example:
 
 `DEPENDENCY_SOCKET=/var/run/openvswitch/ovs.socket`
 
+### File
+Waits until a file contains a line. Example:
+
+`DEPENDENCY_FILE='[{"path":"/etc/keystone/keystone.conf.d/database.conf","line":"# credentials-marker: 3f9a0c"}]'`
+
+It is meant for a file that the kubelet projects from a secret, such as a
+credentials snippet that a controller renders from a format with a marker
+comment line. The dependency is resolved when one of the lines of the file at
+`path` equals `line`. The kubelet replaces the files of a projected volume at
+once, so a file that contains the line is the whole version that carries it.
+Like the other dependencies it waits without a timeout. While a container
+runs, the kubelet refreshes projected files only on its periodic sync of the
+pod, a minute or more after the secret changed.
+
+The file is never logged: it can hold a password.
+
 ### Pod
 Checks if at least one pod matching the specified labels is already running, by default anywhere in the cluster, or use `"requireSameNode": true` to require a pod on the same node.
 Labels are specified using JSON, as seen in the example below.
