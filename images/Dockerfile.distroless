@@ -1,0 +1,47 @@
+# Minimal image: a stripped static binary on distroless/static.
+#
+# The binary is CGO-free and only needs what distroless/static already
+# carries: /etc/passwd (uid 65534 is "nobody"), CA certificates and
+# tzdata. The in-cluster client trusts the service account ca.crt, not
+# the system store. There is no shell or coreutils, so COMMAND, if set,
+# must name a binary that exists in the image; the usual init-container
+# use (no COMMAND, exit 0 once dependencies resolve) needs neither.
+ARG FROM=gcr.io/distroless/static-debian13
+# Build the manager binary
+ARG GOLANG_IMAGE=quay.io/airshipit/golang:1.26.9-trixie
+FROM --platform=${BUILDPLATFORM} ${GOLANG_IMAGE} AS builder
+ARG TARGETOS
+ARG TARGETARCH
+
+SHELL [ "/bin/bash", "-cex" ]
+ADD . /usr/src/kubernetes-entrypoint
+WORKDIR /usr/src/kubernetes-entrypoint
+ENV GO111MODULE=on
+ENV GOTOOLCHAIN=auto
+
+RUN make get-modules
+
+# Same as "make build", plus -trimpath and -s -w to drop the symbol table
+# and DWARF data (module build info is kept: go version -m still works).
+RUN mkdir -p bin \
+    && CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
+       go build -trimpath -ldflags '-s -w' -o bin/kubernetes-entrypoint
+
+FROM ${FROM} AS release
+
+LABEL org.opencontainers.image.authors='airship-discuss@lists.airshipit.org, irc://#airshipit@freenode' \
+      org.opencontainers.image.url='https://airshipit.org' \
+      org.opencontainers.image.documentation='https://docs.airshipit.org/kubernetes-entrypoint' \
+      org.opencontainers.image.source='https://opendev.org/airship/kubernetes-entrypoint' \
+      org.opencontainers.image.vendor='The Airship Authors' \
+      org.opencontainers.image.licenses='Apache-2.0'
+
+# Kept so the runtime environment matches the Ubuntu images.
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
+
+COPY --from=builder /usr/src/kubernetes-entrypoint/bin/kubernetes-entrypoint /usr/local/bin/kubernetes-entrypoint
+
+USER 65534
+ENTRYPOINT [ "/usr/local/bin/kubernetes-entrypoint" ]
